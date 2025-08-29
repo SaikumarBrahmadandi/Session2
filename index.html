@@ -1,0 +1,316 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neural Network Receptive Field Calculator</title>
+    <style>
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            max-width: 1200px;
+            margin: 0 auto;
+            padding: 20px;
+            background-color: #f5f5f5;
+        }
+        
+        .container {
+            background: white;
+            padding: 30px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+        
+        h1 {
+            color: #333;
+            text-align: center;
+            margin-bottom: 30px;
+        }
+        
+        .section {
+            margin-bottom: 30px;
+            padding: 20px;
+            border: 1px solid #ddd;
+            border-radius: 8px;
+        }
+        
+        .section h2 {
+            color: #555;
+            margin-top: 0;
+        }
+        
+        .form-group {
+            margin-bottom: 15px;
+        }
+        
+        label {
+            display: block;
+            margin-bottom: 5px;
+            font-weight: bold;
+            color: #666;
+        }
+        
+        input, select {
+            width: 100%;
+            padding: 8px;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            font-size: 14px;
+        }
+        
+        button {
+            background-color: #007bff;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+            font-size: 14px;
+            margin-right: 10px;
+        }
+        
+        button:hover {
+            background-color: #0056b3;
+        }
+        
+        .reset-btn {
+            background-color: #dc3545;
+        }
+        
+        .reset-btn:hover {
+            background-color: #c82333;
+        }
+        
+        .rf-display {
+            background-color: #e9ecef;
+            padding: 15px;
+            border-radius: 5px;
+            text-align: center;
+            font-size: 18px;
+            font-weight: bold;
+            color: #495057;
+        }
+        
+        .layers-list {
+            max-height: 300px;
+            overflow-y: auto;
+            border: 1px solid #ddd;
+            border-radius: 4px;
+            padding: 10px;
+        }
+        
+        .layer-item {
+            background-color: #f8f9fa;
+            padding: 10px;
+            margin-bottom: 8px;
+            border-radius: 4px;
+            border-left: 4px solid #007bff;
+        }
+        
+        .layer-item.maxpool {
+            border-left-color: #28a745;
+        }
+        
+        .layer-item.conv {
+            border-left-color: #007bff;
+        }
+        
+        .error {
+            color: #dc3545;
+            background-color: #f8d7da;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+        
+        .success {
+            color: #155724;
+            background-color: #d4edda;
+            padding: 10px;
+            border-radius: 4px;
+            margin-top: 10px;
+        }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>🧠 Neural Network Receptive Field Calculator</h1>
+        
+        <div class="section">
+            <h2>Current Receptive Field</h2>
+            <div class="rf-display" id="rf-display">
+                Receptive Field: 1 × 1
+            </div>
+        </div>
+        
+        <div class="section">
+            <h2>Add Layers</h2>
+            
+            <div class="form-group">
+                <label for="layer-type">Layer Type:</label>
+                <select id="layer-type">
+                    <option value="conv">Convolutional Layer (Conv2D)</option>
+                    <option value="maxpool">Max Pooling Layer (MaxPool2D)</option>
+                </select>
+            </div>
+            
+            <!-- Conv2D Parameters -->
+            <div id="conv-params">
+                <div class="form-group">
+                    <label for="kernel-size">Kernel Size:</label>
+                    <input type="number" id="kernel-size" value="3" min="1" max="11">
+                </div>
+                <div class="form-group">
+                    <label for="conv-stride">Stride:</label>
+                    <input type="number" id="conv-stride" value="1" min="1" max="5">
+                </div>
+                <div class="form-group">
+                    <label for="padding">Padding:</label>
+                    <input type="number" id="padding" value="0" min="0" max="5">
+                </div>
+            </div>
+            
+            <!-- MaxPool2D Parameters -->
+            <div id="maxpool-params" style="display: none;">
+                <div class="form-group">
+                    <label for="pool-size">Pool Size:</label>
+                    <input type="number" id="pool-size" value="2" min="2" max="8">
+                </div>
+                <div class="form-group">
+                    <label for="pool-stride">Stride:</label>
+                    <input type="number" id="pool-stride" value="2" min="1" max="8">
+                </div>
+            </div>
+            
+            <button onclick="addLayer()">Add Layer</button>
+            <button class="reset-btn" onclick="resetCalculator()">Reset All</button>
+        </div>
+        
+        <div class="section">
+            <h2>Layer History</h2>
+            <div class="layers-list" id="layers-list">
+                <p style="text-align: center; color: #666;">No layers added yet. Add your first layer above!</p>
+            </div>
+        </div>
+        
+        <div id="message"></div>
+    </div>
+
+    <script>
+        // Show/hide parameter sections based on layer type
+        document.getElementById('layer-type').addEventListener('change', function() {
+            const layerType = this.value;
+            const convParams = document.getElementById('conv-params');
+            const maxpoolParams = document.getElementById('maxpool-params');
+            
+            if (layerType === 'conv') {
+                convParams.style.display = 'block';
+                maxpoolParams.style.display = 'none';
+            } else {
+                convParams.style.display = 'none';
+                maxpoolParams.style.display = 'block';
+            }
+        });
+        
+        function addLayer() {
+            const layerType = document.getElementById('layer-type').value;
+            const data = { type: layerType };
+            
+            if (layerType === 'conv') {
+                data.kernel_size = document.getElementById('kernel-size').value;
+                data.stride = document.getElementById('conv-stride').value;
+                data.padding = document.getElementById('padding').value;
+            } else if (layerType === 'maxpool') {
+                data.pool_size = document.getElementById('pool-size').value;
+                data.stride = document.getElementById('pool-stride').value;
+            }
+            
+            fetch('/add_layer', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                },
+                body: JSON.stringify(data)
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateDisplay(data);
+                    showMessage('Layer added successfully!', 'success');
+                } else {
+                    showMessage('Error: ' + data.error, 'error');
+                }
+            })
+            .catch(error => {
+                showMessage('Error: ' + error.message, 'error');
+            });
+        }
+        
+        function resetCalculator() {
+            fetch('/reset', {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                }
+            })
+            .then(response => response.json())
+            .then(data => {
+                if (data.success) {
+                    updateDisplay(data);
+                    showMessage('Calculator reset successfully!', 'success');
+                }
+            })
+            .catch(error => {
+                showMessage('Error: ' + error.message, 'error');
+            });
+        }
+        
+        function updateDisplay(data) {
+            // Update receptive field display
+            document.getElementById('rf-display').textContent = 
+                `Receptive Field: ${data.current_rf} × ${data.current_rf}`;
+            
+            // Update layers list
+            const layersList = document.getElementById('layers-list');
+            if (data.all_layers.length === 0) {
+                layersList.innerHTML = '<p style="text-align: center; color: #666;">No layers added yet. Add your first layer above!</p>';
+            } else {
+                layersList.innerHTML = '';
+                data.all_layers.forEach((layer, index) => {
+                    const layerDiv = document.createElement('div');
+                    layerDiv.className = `layer-item ${layer.type.toLowerCase()}`;
+                    
+                    if (layer.type === 'Conv2D') {
+                        layerDiv.innerHTML = `
+                            <strong>Layer ${index + 1}: Conv2D</strong><br>
+                            Kernel: ${layer.kernel_size}×${layer.kernel_size}, 
+                            Stride: ${layer.stride}, 
+                            Padding: ${layer.padding}<br>
+                            <small>RF after: ${layer.rf_after}×${layer.rf_after}</small>
+                        `;
+                    } else {
+                        layerDiv.innerHTML = `
+                            <strong>Layer ${index + 1}: MaxPool2D</strong><br>
+                            Pool: ${layer.pool_size}×${layer.pool_size}, 
+                            Stride: ${layer.stride}<br>
+                            <small>RF after: ${layer.rf_after}×${layer.rf_after}</small>
+                        `;
+                    }
+                    
+                    layersList.appendChild(layerDiv);
+                });
+            }
+        }
+        
+        function showMessage(message, type) {
+            const messageDiv = document.getElementById('message');
+            messageDiv.className = type;
+            messageDiv.textContent = message;
+            
+            setTimeout(() => {
+                messageDiv.textContent = '';
+                messageDiv.className = '';
+            }, 3000);
+        }
+    </script>
+</body>
+</html>
